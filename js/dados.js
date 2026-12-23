@@ -73,9 +73,14 @@
     meusPids(u) { return [u.id, ...u.dependentes.map(d => d.id)]; },
     novoDependente(d) { DB.eu().dependentes.push({ id: uid('d'), nome: d.nome.trim(), nasc: d.nasc, parentesco: d.parentesco, docs: [] }); DB.salvar(); },
     removerDependente(id) { const u = DB.conta(); if (DB.pessoa(id).docs.length) throw new Erro('Remova antes os documentos deste dependente.'); u.dependentes = u.dependentes.filter(d => d.id !== id); DB.salvar(); },
-    enviarDoc(p, a) { DB.pessoa(p).docs.push({ id: uid('a'), nome: a.name, tipo: 'Atestado médico', em: dia(0), st: 'analise' }); DB.salvar(); },
+    enviarDoc(p, a, leitura) { DB.pessoa(p).docs.push({ id: uid('a'), nome: a.name, tipo: 'Atestado médico', em: dia(0), st: 'analise', leitura: leitura || null }); DB.salvar(); },
     removerDoc(p, id) { const d = DB.pessoa(p).docs, x = d.findIndex(y => y.id === id); if (x >= 0) d.splice(x, 1); DB.salvar(); },
-    avaliarDoc(p, id, st) { DB.pessoa(p).docs.find(y => y.id === id).st = st; DB.salvar(); },
+    avaliarDoc(p, id, st, emissao, aptidao) {
+      if (st === 'ok' && (!emissao || !aptidao)) throw new Erro('Informe a data do atestado e o que o médico escreveu.');
+      if (emissao && emissao > dia(0)) throw new Erro('A data do atestado não pode ser depois de hoje.');
+      Object.assign(DB.pessoa(p).docs.find(y => y.id === id), { st, emissao: emissao || null, aptidao: aptidao || null }); DB.salvar();
+    },
+    maisMeses: somaMes,
     liberado: u => u.admin || !u.situacao || u.situacao === 'ok',
     mudarPerfil(id, tipo) { if (id === DB.conta().id && tipo === 'associado') throw new Erro('Você não pode tirar o seu próprio acesso de administrador.'); const u = DB.s.usuarios.find(x => x.id === id); u.admin = tipo !== 'associado'; u.joga = tipo === 'ambos'; DB.salvar(); },
     /* sem sorteio, a pessoa sai da inscrição; com sorteio, o jogo fica e o nome some */
@@ -257,15 +262,21 @@
   function novaEtapa(i, data, inscAte, m) { return { n: i + 1, data, inscAte, encerrada: false, equipes: [], cfg: { pts: m.pts.slice() }, sorteio: null, res: {}, saidas: [], seq: 0 }; }
 
   /* ---------- dados de exemplo (pessoas fictícias) ---------- */
+  /* atestados inventados: a maioria em dia, alguns vencidos, perto de vencer, com restrição ou por conferir */
+  function exemploDoc(id, em, r) {
+    const n = +id.slice(1), idade = n % 11 === 0 ? 380 : n % 7 === 0 ? 345 : 15 + n % 90, data = dia(Math.min(em, -idade)), aptidao = n % 13 === 0 ? 'restricao' : 'apto';
+    const doc = { id, nome: 'atestado.pdf', tipo: 'Atestado médico', em: dia(em), st: r ? 'ok' : 'analise', leitura: { data: n % 10 === 4 ? null : data, apto: aptidao, nome: n % 9 !== 0, prazo: null, nota: null, duvida: false } };
+    return r ? Object.assign(doc, { emissao: data, aptidao }) : doc;
+  }
   function semente(senha) {
     let x = 20261; const rnd = n => { x = (x * 16807) % 2147483647; return x % n; };
     const { H, F, N } = NOMES;
     const us = [
       { id: 'uadmin', nome: 'Organização', email: 'admin@exemplo.com', nasc: '1985-01-01', matricula: 'ADMIN', senha, admin: true, dependentes: [], docs: [] },
-      { id: 'urafael', nome: 'Rafael Andrade', email: 'rafael@exemplo.com', nasc: '1988-05-14', matricula: 'EX0001', senha, dependentes: [{ id: 'dpedro', nome: 'Pedro Andrade', nasc: '2008-09-02', parentesco: 'Filho(a)', docs: [] }], docs: [{ id: 'doc1', nome: 'atestado-rafael.pdf', tipo: 'Atestado médico', em: dia(-12), st: 'analise' }] }
+      { id: 'urafael', nome: 'Rafael Andrade', email: 'rafael@exemplo.com', nasc: '1988-05-14', matricula: 'EX0001', senha, dependentes: [{ id: 'dpedro', nome: 'Pedro Andrade', nasc: '2008-09-02', parentesco: 'Filho(a)', docs: [] }], docs: [{ id: 'doc1', nome: 'atestado-rafael.pdf', tipo: 'Atestado médico', em: dia(-12), st: 'analise', leitura: { data: dia(-15), apto: 'apto', nome: true, prazo: null, nota: null, duvida: false } }] }
     ];
     const homens = [], mulheres = [], vistos = new Set();
-    const cria = (L, dest, qt) => { while (dest.length < qt) { const n = `${L[rnd(L.length)]} ${N[rnd(N.length)]}`; if (vistos.has(n)) continue; vistos.add(n); const id = 'u' + us.length; us.push({ id, nome: n, email: norm(n).replace(/\s/g, '.') + '@exemplo.com', nasc: `${1975 + rnd(28)}-0${1 + rnd(9)}-1${rnd(9)}`, matricula: 'EX' + String(us.length).padStart(4, '0'), senha, dependentes: [], docs: rnd(5) ? [{ id: 'x' + us.length, nome: 'atestado.pdf', tipo: 'Atestado médico', em: dia(-20 - rnd(30)), st: rnd(6) ? 'ok' : 'analise' }] : [] }); dest.push(id); } };
+    const cria = (L, dest, qt) => { while (dest.length < qt) { const n = `${L[rnd(L.length)]} ${N[rnd(N.length)]}`; if (vistos.has(n)) continue; vistos.add(n); const id = 'u' + us.length; us.push({ id, nome: n, email: norm(n).replace(/\s/g, '.') + '@exemplo.com', nasc: `${1975 + rnd(28)}-0${1 + rnd(9)}-1${rnd(9)}`, matricula: 'EX' + String(us.length).padStart(4, '0'), senha, dependentes: [], docs: rnd(5) ? [exemploDoc('x' + us.length, -20 - rnd(30), rnd(6))] : [] }); dest.push(id); } };
     cria(H, homens, 78); cria(F, mulheres, 24);
     cria(H, [], 1); cria(F, [], 1); us.slice(-2).forEach(u => { u.situacao = 'pendente'; u.docs = []; });
     let tk = 0; const eq = (nome, rep, pids, pend) => ({ id: 't' + (++tk), nome, rep, token: 'exemplo' + tk, membros: pids.map((p, i) => ({ pid: p, st: pend && i >= pids.length - pend ? 'pend' : 'ok' })) });

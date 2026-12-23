@@ -14,6 +14,7 @@
     if (!r.error) return r.data;
     const e = r.error, m = e.message || '', cod = e.code || '';
     if (cod === 'P0001') throw new Erro(m);
+    if (cod === 'PGRST202') throw Object.assign(new Erro('O banco ainda não recebeu esta atualização. Tente mais tarde.'), { antigo: true });
     if (cod === '23505') throw new Erro('Isso já foi registrado. Atualize a página.');
     if (/fetch|network/i.test(m) || e.status === 0) throw new Erro('Sem conexão. Confira a internet e tente de novo.');
     if (cod === 'invalid_credentials') throw new Erro('E-mail ou senha não conferem. Confira e tente de novo.');
@@ -104,11 +105,13 @@
     buscar: async q => (await rpc('buscar_pessoas', { p_busca: q })),
     novoDependente: d => pedir('novo_dependente', { p_nome: d.nome, p_nasc: d.nasc, p_parentesco: d.parentesco }),
     removerDependente: id => pedir('remover_dependente', { p_pessoa: id }),
-    async enviarDoc(p, a) {
+    async enviarDoc(p, a, leitura) {
       const ext = (a.name.match(/\.([a-z0-9]{2,5})$/i) || ['', 'pdf'])[1].toLowerCase(), caminho = `${S.eu}/${crypto.randomUUID()}.${ext}`;
       const r = await sb.storage.from('atestados').upload(caminho, a, { contentType: a.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg') });
       if (r.error) { console.error(r.error); throw new Erro('O arquivo não foi enviado. Use PDF ou foto de até 10 MB.'); }
-      try { await pedir('registrar_documento', { p_pessoa: p, p_nome: a.name, p_caminho: caminho }); } catch (e) { await sb.storage.from('atestados').remove([caminho]); throw e; }
+      const d = { p_pessoa: p, p_nome: a.name, p_caminho: caminho };
+      /* banco sem a atualização 0007: envia sem a leitura, e o administrador lê depois */
+      try { await pedir('registrar_documento', { ...d, p_leitura: leitura || null }).catch(e => { if (!e.antigo) throw e; return pedir('registrar_documento', d); }); } catch (e) { await sb.storage.from('atestados').remove([caminho]); throw e; }
     },
     async removerDoc(p, id) { const d = DB.pessoa(p).docs.find(x => x.id === id); const r = await sb.storage.from('atestados').remove([d.caminho]); if (r.error) throw new Erro('Não deu para apagar o arquivo. Tente de novo.'); await pedir('remover_documento', { p_documento: id }); },
     avaliarCadastro: (id, st) => pedir('avaliar_cadastro', { p_perfil: id, p_situacao: st }),
@@ -123,9 +126,10 @@
       await rpc('excluir_minha_conta'); await DB.sair();
     },
     aberturas: () => rpc('ver_aberturas'),
-    avaliarDoc: (p, id, st) => pedir('avaliar_documento', { p_documento: id, p_situacao: st }),
+    avaliarDoc: (p, id, st, emissao, aptidao) => pedir('avaliar_documento', { p_documento: id, p_situacao: st, p_emissao: emissao || null, p_aptidao: aptidao || null }),
     /* o banco registra quem abriu antes de liberar o arquivo */
     async linkDoc(p, id) { const r = await sb.storage.from('atestados').createSignedUrl(await rpc('abrir_documento', { p_documento: id }), 60); if (r.error) throw new Erro('Não deu para abrir o arquivo.'); return r.data.signedUrl; },
+    async baixarDoc(p, id) { const d = DB.pessoa(p).docs.find(x => x.id === id), r = await fetch(await DB.linkDoc(p, id)); if (!r.ok) throw new Erro('Não deu para abrir o arquivo.'); const b = await r.blob(); return new File([b], d.caminho, { type: b.type }); },
 
     /* campeonatos */
     async criarCamp(d) { const c = DB.montarCamp(d), id = await pedir('criar_campeonato', { p: { ...c, etapas: c.etapas.map(e => ({ data: e.data, inscAte: e.inscAte, cfg: e.cfg })) } }); return DB.camp(id); },

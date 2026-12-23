@@ -1,5 +1,5 @@
 /* Busca sempre a versão nova; usa a cópia guardada só quando está sem internet. */
-const C = 'ct-app-17';
+const C = 'ct-app-18';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

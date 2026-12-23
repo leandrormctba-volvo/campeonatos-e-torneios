@@ -1,5 +1,6 @@
 """Testa o banco num PostgreSQL temporário, inclusive com tentativas de burlar as regras.
 Uso: pip install pgserver "psycopg[binary]" e depois: python testar_regras.py <pasta-temporaria>"""
+import datetime
 import json
 import sys
 import threading
@@ -275,7 +276,13 @@ def principal():
     como(ana, ins, arq)
     barra("enviar na pasta de outro", "row-level security", como, bia, ins, f"{ana}/b.pdf")
     barra("visitante envia", "row-level security", como, None, ins, "x/b.pdf")
-    f(ana, "registrar_documento", dep, "a.pdf", arq)
+    f(ana, "registrar_documento", dep, "a.pdf", arq, Jsonb({"data": "2026-01-10", "apto": "apto", "nome": True, "prazo": 9999, "nota": "<b>x</b>", "texto": "segredo", "duvida": "sim"}))
+    lido = f(ana, "carregar")["usuarios"][0]["dependentes"][0]["docs"][0]
+    confere("leitura guarda só os campos esperados", lido["leitura"], {"data": "2026-01-10", "apto": "apto", "nome": True, "prazo": None, "nota": None, "duvida": False})
+    confere("leitura não aprova sozinha", [lido["st"], lido["emissao"], lido["aptidao"]], ["analise", None, None])
+    for ruim, quer in ((None, None), ([1], None), ({"data": "2026-02-31"}, None), ({"data": "2999-01-01"}, None), ({"data": {"a": 1}}, None)):
+        r = con.execute("select privado.leitura_limpa(%s)", (None if ruim is None else Jsonb(ruim),)).fetchone()[0]
+        confere(f"leitura estranha {ruim}", r and r["data"], quer)
     barra("registrar para pessoa de outro", "não é da sua conta", f, bia, "registrar_documento", dep, "a.pdf", arq)
     barra("usar arquivo de outro", "não chegou", f, bia, "registrar_documento", bia, "a.pdf", arq)
     confere("quem lê o atestado sem passar pelo registro", [le(u) for u in (ana, adm, bia, None)], [1, 0, 0, 0])
@@ -295,8 +302,18 @@ def principal():
     con.execute("update public.aberturas set em = now() - interval '2 minutes'")
     confere("a liberação vence", le(adm), 0)
     confere("admin não apaga atestado de quem não está saindo", [f(adm, "abrir_documento", doc), como(adm, "delete from storage.objects where name = %s", arq)], [arq, 0])
-    f(adm, "avaliar_documento", doc, "ok")
-    confere("atestado aprovado", f(ana, "carregar")["usuarios"][0]["dependentes"][0]["docs"][0]["st"], "ok")
+    barra("aprovar sem data", "Informe a data", f, adm, "avaliar_documento", doc, "ok")
+    barra("aprovar sem aptidão", "Informe a data", f, adm, "avaliar_documento", doc, "ok", hoje)
+    barra("aprovar quem não está apto", "Informe a data", f, adm, "avaliar_documento", doc, "ok", hoje, "inapto")
+    barra("data no futuro", "depois de hoje", f, adm, "avaliar_documento", doc, "ok", datetime.date.today() + datetime.timedelta(days=2), "apto")
+    barra("ano errado", "Confira o ano", f, adm, "avaliar_documento", doc, "ok", datetime.date(1926, 1, 1), "apto")
+    barra("situação inventada", "Situação inválida", f, adm, "avaliar_documento", doc, "talvez", hoje, "apto")
+    barra("dono aprova o próprio atestado", "Só a administração", f, ana, "avaliar_documento", doc, "ok", hoje, "apto")
+    barra("documento que não existe", "não encontrado", f, adm, "avaliar_documento", uuid.uuid4(), "ok", hoje, "apto")
+    ficha = lambda: [f(ana, "carregar")["usuarios"][0]["dependentes"][0]["docs"][0][k] for k in ("st", "emissao", "aptidao")]
+    f(adm, "avaliar_documento", doc, "nao", hoje, "inapto"); confere("não apto", ficha(), ["nao", str(hoje), "inapto"])
+    f(adm, "avaliar_documento", doc, "nao"); confere("arquivo recusado", ficha(), ["nao", None, None])
+    f(adm, "avaliar_documento", doc, "ok", datetime.date(2026, 1, 10), "restricao"); confere("atestado aprovado", ficha(), ["ok", "2026-01-10", "restricao"])
     barra("outro remove documento", "não encontrado", f, bia, "remover_documento", doc)
     confere("outro não apaga o arquivo", como(bia, "delete from storage.objects where name = %s", arq), 0)
     f(ana, "remover_documento", doc)

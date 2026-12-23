@@ -1,7 +1,7 @@
 /* Telas do administrador: painel, criação, formato, sorteio e lançamento de resultados. */
 (function (g) {
   'use strict';
-  const R = g.Regras, DB = g.DB, { h, cru, $, ic, fdata, pl, mod, suspensos, nEq, unid, campo, vazio, selo, DOC, idade } = g.T;
+  const R = g.Regras, DB = g.DB, { h, cru, $, ic, fdata, pl, mod, suspensos, nEq, unid, campo, vazio, selo, idade } = g.T;
   const sel = b => cru(b ? 'selected' : ''), mar = b => cru(b ? 'checked' : '');
 
   /* ---------- painel ---------- */
@@ -17,21 +17,17 @@
     return h`<section><h2>O que fazer agora</h2>${acoes.length ? h`<ul class="lista">${acoes.map(([u, n, t, b]) => h`<li><a href="${u}"><span><b>${n}</b><small>${t}</small></span><span class="faz">${b}</span></a></li>`)}</ul>` : vazio('Nenhum campeonato ativo.')}${oli ? '' : h`<p><a class="b" href="#/novo">Criar campeonato</a></p>`}</section>`;
   }
   function painel() {
-    const pend = docsPendentes();
     return h`<h1>Painel</h1>${aprovar()}${oQueFazer()}
-      <section><h2>Atestados para conferir</h2>${pend.length ? h`<ul class="lista">${pend.slice(0, 5).map(linhaDoc)}</ul>${pend.length > 5 ? h`<p><a href="#/associados">Ver todos os ${pend.length}</a></p>` : ''}` : vazio('Nenhum atestado pendente.')}</section>`;
+      <section><h2>Atestados para conferir</h2>${g.Atestado.listaPendentes(5)}</section>`;
   }
   const novos = () => DB.s.usuarios.filter(u => u.situacao === 'pendente');
   const aprovar = () => { const l = novos(); return l.length ? h`<section><h2>Cadastros para aprovar</h2><ul class="lista">${l.map(u => h`<li><div class="quebra"><span><b>${u.nome}</b><small>Matrícula ${u.matricula}, ${idade(u.nasc)} anos, ${u.email}</small></span><button class="b mini" data-ac="cadastro" data-id="${u.id}" data-st="ok">Aprovar</button><button class="texto perigo" data-ac="cadastro" data-id="${u.id}" data-st="recusado">Recusar</button></div></li>`)}</ul></section>` : ''; };
-  const docsPendentes = () => DB.s.usuarios.flatMap(u => [{ p: u, id: u.id }, ...u.dependentes.map(d => ({ p: d, id: d.id }))]).flatMap(x => x.p.docs.filter(d => d.st === 'analise').map(d => ({ ...x, d })));
-  const linhaDoc = x => h`<li><div><span><b>${x.p.nome}</b><small>${x.d.nome}, ${fdata(x.d.em)}</small></span>${DB.real && h`<button class="texto" data-ac="abrir-doc" data-p="${x.id}" data-d="${x.d.id}">Abrir</button>`}<button class="b claro mini" data-ac="doc" data-st="ok" data-p="${x.id}" data-d="${x.d.id}">Aprovar</button><button class="texto perigo" data-ac="doc" data-st="nao" data-p="${x.id}" data-d="${x.d.id}">Recusar</button></div></li>`;
 
   function associados() {
-    const l = DB.s.usuarios.filter(u => u.admin || u.situacao !== 'pendente').sort((a, b) => a.nome.localeCompare(b.nome)), pend = docsPendentes();
-    const at = p => { const d = p.docs[p.docs.length - 1]; return d ? h`<span class="selo ${DOC[d.st][0]}">${DOC[d.st][1]}</span>` : h`<span class="leve">Sem atestado</span>`; };
-    return h`<h1>Associados</h1>${aprovar()}${pend.length ? h`<section><h2>Atestados para conferir</h2><ul class="lista">${pend.map(linhaDoc)}</ul></section>` : ''}
+    const l = DB.s.usuarios.filter(u => u.admin || u.situacao !== 'pendente').sort((a, b) => a.nome.localeCompare(b.nome));
+    return h`<h1>Associados</h1>${aprovar()}
       <section><h2>${pl(l.length, 'pessoa cadastrada', 'pessoas cadastradas')}</h2>${campo('Buscar', cru('<input type="search" id="filtro" autocomplete="off">'), 'Nome, matrícula ou e-mail.')}
-      <div class="rola"><table class="pessoas"><thead><tr><th class="esq">Nome</th><th class="esq">Opções</th><th class="esq">Perfil</th><th class="esq">Matrícula</th><th class="esq">Idade</th><th class="esq">E-mail</th><th class="esq">Dependentes</th><th class="esq">Atestado</th></tr></thead><tbody>${l.map(u => h`<tr data-busca="${DB.norm(u.nome + ' ' + u.matricula + ' ' + u.email)}"><td class="esq"><b>${u.nome}</b></td><td class="esq"><button class="texto" data-ac="pessoa" data-id="${u.id}" aria-label="Editar ${u.nome}">Editar</button></td><td class="esq">${u.situacao === 'recusado' ? h`<span class="selo s-nao">Bloqueado</span>` : PERFIL[DB.tipoPerfil(u)][0]}</td><td class="esq">${u.matricula}</td><td class="esq">${idade(u.nasc)}</td><td class="esq">${u.email}</td><td class="esq">${u.dependentes.map(d => d.nome).join(', ') || '–'}</td><td class="esq">${at(u)}</td></tr>`)}</tbody></table></div></section>${DB.real ? h`<section><h2>Atestados abertos</h2><p class="nota">Cada vez que um administrador abre um atestado, fica registrado quem foi e quando.</p><p><button class="b claro" data-ac="aberturas">Ver registros</button></p></section>` : ''}<section><h2>Relatório de atestados</h2><p class="nota">Todas as pessoas cadastradas: quem entregou, quem falta e a situação de cada uma.</p><div class="acoes"><button class="b claro" data-ac="baixar" data-r="atestados">PDF</button><button class="b claro" data-ac="baixar" data-r="atestados-x">Excel</button></div></section>`;
+      <div class="rola"><table class="pessoas"><thead><tr><th class="esq">Nome</th><th class="esq">Opções</th><th class="esq">Perfil</th><th class="esq">Matrícula</th><th class="esq">Idade</th><th class="esq">E-mail</th><th class="esq">Dependentes</th><th class="esq">Atestado</th></tr></thead><tbody>${l.map(u => h`<tr data-busca="${DB.norm(u.nome + ' ' + u.matricula + ' ' + u.email)}"><td class="esq"><b>${u.nome}</b></td><td class="esq"><button class="texto" data-ac="pessoa" data-id="${u.id}" aria-label="Editar ${u.nome}">Editar</button></td><td class="esq">${u.situacao === 'recusado' ? h`<span class="selo s-nao">Bloqueado</span>` : PERFIL[DB.tipoPerfil(u)][0]}</td><td class="esq">${u.matricula}</td><td class="esq">${idade(u.nasc)}</td><td class="esq">${u.email}</td><td class="esq">${u.dependentes.map(d => d.nome).join(', ') || '–'}</td><td class="esq">${g.Atestado.selo(g.Atestado.situacao(u))}</td></tr>`)}</tbody></table></div></section>`;
   }
   const PERFIL = {
     associado: ['Associado', 'Faz inscrições, joga e vê só os próprios dados.'],

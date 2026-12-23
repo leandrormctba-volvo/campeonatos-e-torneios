@@ -38,8 +38,8 @@
   const SIT = { ok: 'Confirmado', pend: 'Aguardando', nao: 'Recusou' };
   function atletas(t) {
     return t.membros.filter(m => m.st !== 'nao').map(m => {
-      const x = m.pid && DB.pessoa(m.pid), r = x && x.resp && x.resp.id ? x.resp : null, d = x && x.docs && x.docs[x.docs.length - 1];
-      return { pid: m.pid, nome: DB.nomeMembro(m), mat: r ? r.matricula || '' : '', nasc: br(x && x.nasc), vinculo: !r ? '' : x.dep ? `Dependente de ${DB.curto(r.nome)}` : 'Associado', email: r ? r.email || '' : m.email || '', st: SIT[m.st], atestado: !r ? '' : d ? T.DOC[d.st][1] : 'Não enviado' };
+      const x = m.pid && DB.pessoa(m.pid), r = x && x.resp && x.resp.id ? x.resp : null, at = r && g.Atestado.situacao(x);
+      return { pid: m.pid, nome: DB.nomeMembro(m), mat: r ? r.matricula || '' : '', nasc: br(x && x.nasc), vinculo: !r ? '' : x.dep ? `Dependente de ${DB.curto(r.nome)}` : 'Associado', email: r ? r.email || '' : m.email || '', st: SIT[m.st], atestado: r ? at.nome : '' };
     });
   }
   async function inscritos(c, i) {
@@ -231,10 +231,10 @@
   }
 
   /* ---------- atestados: quem entregou, quem falta e a situação ---------- */
-  const ORDEM = ['Não enviado', 'Recusado', 'Em análise', 'Aprovado'];
+  const ORDEM = ['falta', 'conferir', 'vencido', 'inapto', 'recusado', 'restricao', 'apto'].map(k => g.Atestado.SIT[k][0]);
   function linhaAt(pid, nome, mais) {
-    const x = pid && DB.pessoa(pid), r = x && x.resp && x.resp.id ? x.resp : null, d = r && x.docs && x.docs[x.docs.length - 1];
-    return { nome, mat: r ? r.matricula || '' : '', vinculo: !r ? 'Sem cadastro' : x.dep ? `Dependente de ${DB.curto(r.nome)}` : 'Associado', s: d ? T.DOC[d.st][1] : 'Não enviado', em: d ? br(d.em) : '', mais };
+    const x = pid && DB.pessoa(pid), r = x && x.resp && x.resp.id ? x.resp : null, at = r && g.Atestado.situacao(x);
+    return { nome, mat: r ? r.matricula || '' : '', vinculo: !r ? 'Sem cadastro' : x.dep ? `Dependente de ${DB.curto(r.nome)}` : 'Associado', s: at ? at.nome : 'Não enviado', em: at ? br(at.emissao) : '', ate: at ? br(at.ate) : '', mais };
   }
   /* de um torneio, ou de 'olimpiadas' (todas as modalidades), ou de todos os cadastrados */
   function atestadosDe(c, i, de) {
@@ -250,11 +250,11 @@
     const l = atestadosDe(c, i, de), p = await novo(), tit = 'Relatório de atestados', cm = colMais(c, de);
     const topo = c ? () => cabeca(p, c, c.etapas[i], tit) : () => { p.imagem('marca', X, 9, 36, 13).texto(tit, X + L, 13, { t: 13, b: 1, al: 'd', cor: PET }).texto(de ? 'Olimpíadas Empresariais' : 'Todos os cadastrados', X + L, 18, { t: 10, b: 1, al: 'd' }); p.linha(X, 25, X + L, 25, { cor: PET, e: .6 }); return 31; };
     let y = topo();
-    ORDEM.forEach((s, k) => { const x = X + k * L / 4; p.caixa(x, y, L / 4 - 2, 12, { fundo: GELO, borda: false }).texto(l.filter(a => a.s === s).length, x + 3, y + 6, { t: 13, b: 1, cor: PET }).texto(s, x + 3, y + 10, { t: 7.5 }); }); y += 16;
-    y = tabela(p, y, [['Nº', 10, 'c'], ['Nome', cm ? 44 : 72], ['Matrícula', cm ? 20 : 22], ['Vínculo', cm ? 30 : 46], ...(cm ? [[cm, 46, '', 8]] : []), ['Atestado', 21], ['Enviado em', 19]], l.map((a, k) => [k + 1, a.nome, a.mat, a.vinculo, ...(cm ? [a.mais] : []), a.s, a.em]), topo);
+    ORDEM.forEach((s, k) => { const x = X + k * L / ORDEM.length; p.caixa(x, y, L / ORDEM.length - 1.5, 12, { fundo: GELO, borda: false }).texto(l.filter(a => a.s === s).length, x + 1.5, y + 6, { t: 13, b: 1, cor: PET }).texto(s, x + 1.5, y + 10, { t: 7 }); }); y += 16;
+    y = tabela(p, y, [['Nº', 10, 'c'], ['Nome', cm ? 40 : 62], ['Matrícula', cm ? 18 : 22], ['Vínculo', cm ? 28 : 34], ...(cm ? [[cm, 32, '', 8]] : []), ['Situação', cm ? 24 : 24], ['Data', 19], ['Vale até', 19]], l.map((a, k) => [k + 1, a.nome, a.mat, a.vinculo, ...(cm ? [a.mais] : []), a.s, a.em, a.ate]), topo);
     rodapes(p, `Gerado em ${agora()}. Contém dados pessoais: uso da organização.`); return p;
   }
-  function planAtestados(c, i, de) { const cm = colMais(c, de); return csv([['Nome', 'Matrícula', 'Vínculo', ...(cm ? [cm] : []), 'Atestado', 'Enviado em'], ...atestadosDe(c, i, de).map(a => [a.nome, a.mat, a.vinculo, ...(cm ? [a.mais] : []), a.s, a.em])]); }
+  function planAtestados(c, i, de) { const cm = colMais(c, de); return csv([['Nome', 'Matrícula', 'Vínculo', ...(cm ? [cm] : []), 'Situação do atestado', 'Data do atestado', 'Vale até'], ...atestadosDe(c, i, de).map(a => [a.nome, a.mat, a.vinculo, ...(cm ? [a.mais] : []), a.s, a.em, a.ate])]); }
   async function quadroOli(ano) {
     const q = g.Olimpiadas.contas('', ano), p = await novo(), topo = () => { p.imagem('marca', X, 9, 36, 13).texto('Quadro das Olimpíadas Empresariais', X + L, 13, { t: 13, b: 1, al: 'd', cor: PET }).texto(ano || '', X + L, 18, { t: 10, b: 1, al: 'd' }); p.linha(X, 25, X + L, 25, { cor: PET, e: .6 }); return 31; };
     let y = secao(p, topo(), 'Medalhas', topo);

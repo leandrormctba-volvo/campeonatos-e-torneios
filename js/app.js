@@ -33,7 +33,7 @@
       equipe: () => { const t = e && DB.equipe(e, p[3]); return t ? T.telaEquipe(c, i, t) : some(); },
       modalidade: () => R.OLIMPIADAS.includes(p[1]) ? g.Olimpiadas.telaModalidade(p[1]) : some(),
       quadro: () => g.Olimpiadas.telaQuadro(p[1], p[2]),
-      novo: () => adm(A.novo), associados: () => adm(A.associados)
+      atestados: () => g.Atestado.ver(), novo: () => adm(A.novo), associados: () => adm(A.associados)
     };
     app.className = u.admin ? 'dentro adm' : 'dentro';
     app.innerHTML = T.moldura(r, (Object.prototype.hasOwnProperty.call(rotas, r) ? rotas[r] : some)());
@@ -81,7 +81,7 @@
 
   /* ---------- toques ---------- */
   const alvo = d => { const c = DB.camp(d.c), i = +d.i || 0, e = c && c.etapas[i]; return { c, i, e, t: e && d.t ? DB.equipe(e, d.t) : null }; };
-  const soAdmin = new Set(['baixar', 'simular', 'sim-sair', 'sim-jogar', 'sim-refazer', 'excluir-etapa', 'nova-etapa', 'inscricoes', 'grupos', 'desfazer', 'excluir', 'saiu', 'voltou', 'encerrar', 'quadro-sim', 'quadro-sair', 'doc', 'jogo', 'cadastro', 'pessoa', 'excluir-pessoa', 'aberturas', 'trocar-celular']);
+  const soAdmin = new Set(['baixar', 'simular', 'sim-sair', 'sim-jogar', 'sim-refazer', 'excluir-etapa', 'nova-etapa', 'inscricoes', 'grupos', 'desfazer', 'excluir', 'saiu', 'voltou', 'encerrar', 'quadro-sim', 'quadro-sair', 'jogo', 'cadastro', 'pessoa', 'excluir-pessoa', 'aberturas', 'conferir-doc', 'recusar-doc', 'filtrar-at', 'trocar-celular']);
   const AC = {
     demo: d => { DB.entrarComo(d.id); depoisDeEntrar(); },
     sair: async () => { g.Simulacao.sair(); const v = subir(); await DB.sair(); localStorage.removeItem('ct-area'); ir('#/'); novaTrilha(); v.then(recolher); },
@@ -108,7 +108,17 @@
     'tirar-dep': d => { const u = DB.eu(), x = u.dependentes.find(y => y.id === d.d); if (DB.s.camps.some(c => c.etapas.some(e => e.equipes.some(t => t.membros.some(m => m.pid === x.id && m.st !== 'nao'))))) return aviso('Este dependente está inscrito em um torneio e não pode ser removido.'); perguntar(`Remover ${x.nome}?`, 'Os documentos enviados precisam ser removidos antes.', 'Remover', async () => { try { await DB.removerDependente(x.id); } finally { fechar(); } desenhar(); }); },
     'tirar-doc': d => { const p = DB.pessoa(d.p); if (!p || p.resp.id !== DB.eu().id) return; perguntar('Remover documento?', 'O arquivo é apagado. Não dá para voltar atrás.', 'Remover', async () => { try { await DB.removerDoc(d.p, d.d); } finally { fechar(); } desenhar(); aviso('Documento removido.'); }); },
     'abrir-doc': async d => { const w = open('', '_blank'); try { const l = await DB.linkDoc(d.p, d.d); if (w) { w.opener = null; w.location.replace(l); } else location.href = l; } catch (e) { if (w) w.close(); throw e; } },
-    doc: async d => { await DB.avaliarDoc(d.p, d.d, d.st); desenhar(); aviso(d.st === 'ok' ? 'Atestado aprovado.' : 'Atestado recusado.'); },
+    'filtrar-at': d => { g.Atestado.filtrar(d.v); desenhar(); const b = $(`[data-ac=filtrar-at][data-v=${d.v}]`); if (b) b.focus({ preventScroll: true }); },
+    /* abre a conferência; se o arquivo ainda não foi lido, lê agora (e a abertura fica registrada) */
+    'conferir-doc': async d => {
+      const x = DB.pessoa(d.p), doc = x.docs.find(y => y.id === d.d), le = DB.real && !doc.leitura && !doc.emissao;
+      abrir(g.Atestado.janela(d.p, d.d, le)); if (!le) return;
+      const dona = $('[data-form=conferir-doc]'); let l = null; try { l = await g.Atestado.ler(await DB.baixarDoc(d.p, d.d), x); } catch (e) { if (!(e instanceof DB.Erro)) console.error(e); }
+      const f = $('[data-form=conferir-doc]'); if (!jan.open || f !== dona) return; // fechou enquanto lia
+      const q = Object.fromEntries(new FormData(f)); doc.leitura = l; abrir(g.Atestado.janela(d.p, d.d));
+      const n = $('[data-form=conferir-doc]'); if (q.emissao) n.emissao.value = q.emissao; if (q.aptidao) n.aptidao.value = q.aptidao; $('#at-prazo').textContent = g.Atestado.prazo(n.emissao.value);
+    },
+    'recusar-doc': d => { const x = DB.pessoa(d.p); perguntar('Recusar este arquivo?', `${DB.curto(x.nome)} vai ver que o arquivo não foi aceito e precisa enviar outro.`, 'Recusar arquivo', async () => { try { await DB.avaliarDoc(d.p, d.d, 'nao'); } finally { fechar(); } desenhar(); aviso('Arquivo recusado.'); }); },
     recusar: async d => { const x = DB.porToken(d.k); if (x) await DB.recusar(x.t, DB.eu()); aviso('Convite recusado.'); ir('#/convites'); },
     copiar: async d => { try { await navigator.clipboard.writeText(d.v); aviso(d.msg || 'Link copiado.'); } catch (e) { aviso('Não deu para copiar. Selecione o texto e copie.'); } },
     add: async d => { const x = alvo(d); await DB.adicionar(x.c, x.i, x.t, { pid: d.p }, DB.eu()); desenhar(); aviso('Convite enviado. A vaga fica aguardando o aceite.'); },
@@ -172,6 +182,10 @@
   };
   const inteiro = (v, min, max, n) => { const x = parseInt(v, 10); if (!(x >= min && x <= max)) throw new DB.Erro(`${n}: use um número de ${min} a ${max}.`); return x; };
   const FM = {
+    'conferir-doc': async (d, f) => {
+      await DB.avaliarDoc(f.dataset.p, f.dataset.d, d.aptidao === 'inapto' ? 'nao' : 'ok', d.emissao, d.aptidao);
+      fechar(); desenhar(); aviso(`${DB.curto(DB.pessoa(f.dataset.p).nome)}: ${g.Atestado.situacao(DB.pessoa(f.dataset.p)).nome.toLowerCase()}.`);
+    },
     entrar: async d => { await DB.entrar(d.email, d.senha); depoisDeEntrar(); },
     cadastro: async d => {
       nomeOk(d.nome); senhaOk(d);
@@ -215,7 +229,7 @@
     pontos: async (d, f, fd) => { const c = DB.camp(f.dataset.c), l = fd.getAll('p').map(x => inteiro(x, 0, 999, 'Pontos')), resto = inteiro(d.resto, 0, 999, 'Pontos'); for (const id of d.todos ? DB.doEvento('olimpiadas').map(x => x.id) : [c.id]) await DB.mudarPontos(DB.camp(id), l, resto); desenhar(); aviso('Pontuação salva.'); },
     formato: async (d, f) => { const { c, i } = alvo(f.dataset), r = A.rascunho(c, i); await DB.sortear(c, i, { sistema: r.sistema, grupos: r.grupos, final: r.final, terceiro: r.terceiro, pts: r.pts.slice() }, r.so); A.esquecer(c, i); desenhar(); A.animarSorteio(DB.camp(c.id), i); }
   };
-  const fmAdmin = new Set(['iniciar', 'perfil', 'simular', 'novo', 'datas', 'pontos', 'formato']);
+  const fmAdmin = new Set(['conferir-doc', 'iniciar', 'perfil', 'simular', 'novo', 'datas', 'pontos', 'formato']);
   document.addEventListener('submit', async ev => {
     const f = ev.target.closest('[data-form]'); if (!f) return; ev.preventDefault();
     const u = DB.eu(); if (fmAdmin.has(f.dataset.form) && !(u && u.admin)) return;
@@ -232,6 +246,7 @@
       if (vez !== vezBusca || !$('#achados')) return; const a = alvo(x.dataset);
       $('#achados').innerHTML = l.length ? h`<ul class="lista">${l.map(p => { const o = DB.ondeJoga(a.e, p.id, a.t.id), ja = a.t.membros.some(m => m.pid === p.id && m.st !== 'nao'); return h`<li><div><span><b>${p.nome}</b>${p.de ? h`<small>Dependente de ${DB.curto(p.de)}</small>` : p.dep ? h`<small>Dependente</small>` : ''}</span>${ja ? h`<span class="leve">Já está na lista</span>` : o ? h`<span class="leve">Em outra inscrição</span>` : h`<button class="b claro mini" data-ac="add" data-c="${x.dataset.c}" data-i="${x.dataset.i}" data-t="${x.dataset.t}" data-p="${p.id}">Convidar</button>`}</div></li>`; })}</ul>` : q.length < 3 ? '' : h`<p class="nota">Ninguém cadastrado com esse nome. Convide pela opção abaixo.</p>`;
     } else if (x.id === 'pais') { const a = alvo(x.dataset); $('#dica-pais').textContent = T.dicaPais(a.c, a.e, x.value);
+    } else if (x.id === 'at-data') { $('#at-prazo').textContent = g.Atestado.prazo(x.value);
     } else if (x.id === 'filtro') { const q = DB.norm(x.value); document.querySelectorAll('[data-busca]').forEach(l => l.hidden = !l.dataset.busca.includes(q)); }
     else if (x.dataset.jg) A.jg.campo(x);
   });
@@ -243,8 +258,9 @@
       const a = x.files[0], p = DB.pessoa(x.dataset.doc);
       if (!/\.pdf$/i.test(a.name) && !/^image\//.test(a.type)) return aviso('Envie um PDF ou uma foto.');
       if (a.size > 10485760) return aviso('O arquivo passa de 10 MB. Envie um menor.');
-      if (DB.real) aviso('Enviando o arquivo.');
-      return ocupar(() => DB.enviarDoc(p.id, a)).then(() => { desenhar(); aviso('Atestado enviado para análise.'); }, e => { if (!(e instanceof DB.Erro)) console.error(e); desenhar(); aviso(e instanceof DB.Erro ? e.message : 'O arquivo não foi enviado. Tente de novo.'); });
+      if (ocupado) return;
+      abrir(g.Atestado.lendo);
+      return ocupar(async () => { const l = await g.Atestado.ler(a, p); await DB.enviarDoc(p.id, a, l); return l; }).then(l => { desenhar(); abrir(g.Atestado.resposta(p, l)); }, e => { if (jan.open) fechar(); if (!(e instanceof DB.Erro)) console.error(e); desenhar(); aviso(e instanceof DB.Erro ? e.message : 'O arquivo não foi enviado. Tente de novo.'); });
     }
     if (f && f.dataset.form === 'iniciar' && x.name === 'modalidade') { const q = $('[data-se=max]', f); if (q) q.hidden = R.MODALIDADES[x.value].tipo !== 'equipe'; }
     if (f && f.dataset.form === 'novo' && (x.id === 'n-mod' || x.id === 'n-et')) A.ajustarNovo(f, x.id === 'n-mod');

@@ -45,6 +45,11 @@ begin
   if (select count(*) from storage.objects where bucket_id = 'atestados' and name = ana || '/a.pdf') = 0 then certos := certos + 1; else falhas := falhas || ' atestado-sem-registro'; end if;
   perform public.abrir_documento((select (x ->> 'id')::uuid from jsonb_path_query(public.carregar(), '$.usuarios[*].docs[*]') x where x ->> 'caminho' = ana || '/a.pdf'));
   if (select count(*) from storage.objects where bucket_id = 'atestados' and name = ana || '/a.pdf') = 1 then certos := certos + 1; else falhas := falhas || ' adm-sem-atestado'; end if;
+  begin perform public.avaliar_documento((select id from public.documentos where caminho = ana || '/a.pdf'), 'ok'); falhas := falhas || ' tabela-aberta'; exception when insufficient_privilege then certos := certos + 1; end;
+  v := (select x ->> 'id' from jsonb_path_query(public.carregar(), '$.usuarios[*].docs[*]') x where x ->> 'caminho' = ana || '/a.pdf');
+  begin perform public.avaliar_documento(v::uuid, 'ok'); falhas := falhas || ' aprovou-sem-data'; exception when raise_exception then certos := certos + 1; end;
+  perform public.avaliar_documento(v::uuid, 'ok', current_date - 30, 'apto');
+  if (select x ->> 'aptidao' from jsonb_path_query(public.carregar(), '$.usuarios[*].docs[*]') x where x ->> 'id' = v) = 'apto' then certos := certos + 1; else falhas := falhas || ' atestado-nao-gravou'; end if;
   if public.ver_aberturas()::text like '%Ana Teste%' then certos := certos + 1; else falhas := falhas || ' abertura-sem-registro'; end if;
   t2 := public.inscrever(et, '', array[dep]);
   perform public.gravar_sorteio(et, '{"sistema":"saida","grupos":1}', jsonb_build_array(jsonb_build_array(t1, t2)));
@@ -75,5 +80,5 @@ begin
   perform public.marcar_saida(et, (j ->> 1)::uuid); perform public.encerrar_prova(et, true);
   begin perform public.marcar_saida(et, (j ->> 0)::uuid); falhas := falhas || ' chegada-depois-do-fim'; exception when raise_exception then certos := certos + 1; end;
 
-  raise exception 'RESULTADO: % de 20 certos. Falhas:%', certos, coalesce(nullif(falhas, ''), ' nenhuma');
+  raise exception 'RESULTADO: % de 23 certos. Falhas:%', certos, coalesce(nullif(falhas, ''), ' nenhuma');
 end $$;

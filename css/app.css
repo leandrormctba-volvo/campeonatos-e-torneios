@@ -420,3 +420,16 @@ dialog::backdrop{background:#04262dbf}
 .espera-banco main{opacity:.65}
 .lista .quebra{flex-wrap:wrap}.lista .quebra span:first-child{flex:1 1 320px}
 @media (max-width:959px){.topo:has(.modo) .marca-site b{display:none}}
+/* atestado médico */
+.nav i{font-style:normal}
+.lido{list-style:none;padding:0;margin:.35rem 0 0;display:flex;flex-direction:column;gap:.15rem;font-size:.9rem}
+.lido li{padding-left:1.2rem;position:relative}.lido li::before{content:"";position:absolute;left:.1rem;top:.45em;width:.55rem;height:.55rem;border-radius:50%;background:#1d7a4c}.lido .ruim::before{background:#c98a00}
+.lista .lido li{border:0;background:none;min-height:0}
+.atestados li>div{align-items:flex-start}.atestados .b{flex:none}
+.filtros{display:flex;flex-wrap:wrap;gap:.5rem}.filtros button{min-height:44px;padding:.3rem .85rem;border:1.5px solid var(--linha);border-radius:8px;background:#fff;color:inherit;font-weight:600;font-size:.9rem}.filtros button[aria-pressed=true]{background:var(--petroleo);border-color:var(--petroleo);color:#fff}
+.at-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}.at-cab h2{margin:0}
+.pessoas td small{display:block;color:var(--cinza);font-weight:400}
+.carrega{height:6px;border-radius:3px;background:var(--linha);overflow:hidden}.carrega::after{content:"";display:block;width:35%;height:100%;border-radius:3px;background:var(--petroleo);animation:carrega 1.4s ease-in-out infinite alternate}
+@keyframes carrega{from{transform:translateX(0)}to{transform:translateX(186%)}}
+@media (prefers-reduced-motion:reduce){.carrega::after{animation:none;width:100%}}
+@media (max-width:959px){.nav i{display:none}.nav:has(a:nth-child(6)) a{font-size:.66rem}}

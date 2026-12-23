@@ -31,7 +31,8 @@ No futebol e no futsal, 2 amarelos acumulados ou 1 vermelho deixam o atleta fora
 ## Simulação, relatórios e súmulas (administração)
 - **Jogos por grupo**: depois do sorteio, cada grupo mostra a classificação e, ao lado, os jogos numerados. A organização toca no jogo para lançar o placar.
 - **Simular sorteio**, em Gerenciar: faz o torneio inteiro numa cópia que some ao sair. Faltando inscritos, usa nomes inventados.
-- **Relatórios**, em Gerenciar: inscritos, atestados e resultados, em PDF ou planilha. O de atestados também sai de todas as Olimpíadas (na tela inicial delas) e de todos os cadastrados (em Associados).
+- **Relatórios**, em Gerenciar: inscritos, atestados e resultados, em PDF ou planilha. O de atestados também sai de todas as Olimpíadas (na tela inicial delas) e de todos os cadastrados (em Atestado médico).
+- **Atestado médico**, no menu: quando a pessoa envia o arquivo, o próprio aparelho lê a data, se o texto diz que está apto e se o nome confere. Vale 1 ano a partir da data. Um administrador confirma. A leitura fica em `js/atestado.js` e usa o Tesseract.js e o PDF.js (licença Apache 2.0), guardados em `js/leitor/`. O texto lido não é salvo nem enviado.
 - **Súmulas**: uma por jogo, para futebol, futebol 7, futsal, vôlei e basquete. Antes do jogo sai em branco; depois, com placar, gols e cartões. Os campos seguem o que as súmulas oficiais costumam ter, mas não são o formulário das confederações. Truco e poker não têm súmula.
 
 ## Duas áreas

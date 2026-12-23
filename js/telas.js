@@ -25,6 +25,7 @@
   const IC = {
     casa: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z', taca: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8', carta: 'M3 6h18v12H3zM3 7l9 7 9-7',
     pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-6 8-6s7 2 8 6', mais: 'M12 5v14M5 12h14', grupo: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.6-4 3-6 7-6s6.4 2 7 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.300.8 3.600 2.600 4 5.500',
+    atestado: 'M8 4H6v17h12V4h-2M9 3h6v3H9zM12 10v7M8.500 13.500h7',
     medalha: 'M7 3l5 7 5-7M12 21a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM12 13.500v4',
     lixo: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', volta: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6 6 18', clipe: 'M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.5 8.5a1.7 1.7 0 0 1-2.5-2.5L14.500 7.500'
   };
@@ -80,14 +81,15 @@
   /* ---------- moldura ---------- */
   function moldura(rota, corpo) {
     const u = eu(), n = u.admin ? DB.s.usuarios.filter(x => x.situacao === 'pendente').length : DB.convitesDe(u).length;
+    const AT = ['atestados', 'atestado', 'Atestado médico', u.admin ? g.Atestado.pendentes().length : 0];
     const oli = area() === 'olimpiadas', it = oli
-      ? [['', 'casa', 'Olimpíadas'], ['campeonatos', 'taca', 'Torneios'], ['quadro', 'medalha', 'Quadro'], u.admin ? ['associados', 'grupo', 'Associados', n] : ['convites', 'carta', 'Convites', n], ['perfil', 'pessoa', u.admin ? 'Conta' : 'Perfil']]
+      ? [['', 'casa', 'Olimpíadas'], ['campeonatos', 'taca', 'Torneios'], ['quadro', 'medalha', 'Quadro'], u.admin ? ['associados', 'grupo', 'Associados', n] : ['convites', 'carta', 'Convites', n], AT, ['perfil', 'pessoa', u.admin ? 'Conta' : 'Perfil']]
       : u.admin
-      ? [['', 'casa', 'Painel'], ['campeonatos', 'taca', 'Torneios'], ['novo', 'mais', 'Novo'], ['associados', 'grupo', 'Associados', n], ['perfil', 'pessoa', 'Conta']]
-      : [['', 'casa', 'Início'], ['campeonatos', 'taca', 'Torneios'], ['convites', 'carta', 'Convites', n], ['perfil', 'pessoa', 'Perfil']];
+      ? [['', 'casa', 'Painel'], ['campeonatos', 'taca', 'Torneios'], ['novo', 'mais', 'Novo'], ['associados', 'grupo', 'Associados', n], AT, ['perfil', 'pessoa', 'Conta']]
+      : [['', 'casa', 'Início'], ['campeonatos', 'taca', 'Torneios'], ['convites', 'carta', 'Convites', n], AT, ['perfil', 'pessoa', 'Perfil']];
     const ativo = { c: 'campeonatos', inscrever: 'campeonatos', equipe: 'campeonatos', convite: 'convites', modalidade: '' }[rota]; const atual = ativo === undefined ? rota : ativo;
     return h`<header class="topo"><a href="#/" class="marca" aria-label="Campeonatos e Torneios, início">${marcaSite()}</a>${u.dupla || (u.admin && u.joga) ? h`<div class="modo" role="group" aria-label="Ver como">${[['Administração', u.admin], ['Associado', !u.admin]].map(([n, b]) => h`<button ${cru(b ? 'aria-pressed="true"' : 'aria-pressed="false" data-ac="modo"')}>${n}</button>`)}</div>` : u.admin && h`<span class="papel">Administração</span>`}<a class="area" href="#/escolher"><b>${AREAS[area() || 'anuais'].curto}</b><span>Trocar</span></a></header>
-    <nav class="nav" aria-label="Principal">${it.map(([r, i, t, b]) => h`<a href="#/${r}" ${aqui(atual === r)}>${ic(i)}<span>${t}</span>${b ? h`<b class="conta" aria-label="${u.admin ? pl(b, 'cadastro para aprovar', 'cadastros para aprovar') : pl(b, 'convite pendente', 'convites pendentes')}">${b}</b>` : ''}</a>`)}</nav>
+    <nav class="nav" aria-label="Principal">${it.map(([r, i, t, b]) => h`<a href="#/${r}" ${aqui(atual === r)}>${ic(i)}<span>${r === 'atestados' ? cru('Atestado<i> médico</i>') : t}</span>${b ? h`<b class="conta" aria-label="${r === 'atestados' ? pl(b, 'atestado para conferir', 'atestados para conferir') : u.admin ? pl(b, 'cadastro para aprovar', 'cadastros para aprovar') : pl(b, 'convite pendente', 'convites pendentes')}">${b}</b>` : ''}</a>`)}</nav>
     <main id="conteudo" tabindex="-1">${corpo}</main>`;
   }
 
@@ -384,8 +386,7 @@
   }
 
   /* ---------- perfil ---------- */
-  const DOC = { analise: ['s-pend', 'Em análise'], ok: ['s-ok', 'Aprovado'], nao: ['s-nao', 'Recusado'] };
-  const docs = p => h`${p.docs.length ? h`<ul class="lista">${p.docs.map(d => h`<li><div><span><b>${d.nome}</b><small>${d.tipo}, enviado em ${fdata(d.em)}${d.aberto ? `. Aberto pela organização em ${fdata(d.aberto)}` : ''}</small></span>${DB.real && h`<button class="texto" data-ac="abrir-doc" data-p="${p.id}" data-d="${d.id}">Abrir</button>`}<span class="selo ${DOC[d.st][0]}">${DOC[d.st][1]}</span><button class="icone" data-ac="tirar-doc" data-p="${p.id}" data-d="${d.id}" aria-label="Remover ${d.nome}">${ic('x')}</button></div></li>`)}</ul>` : h`<p class="nota">Nenhum documento enviado.</p>`}<label class="b claro anexar">${ic('clipe')}Anexar atestado<input type="file" accept=".pdf,image/*" data-doc="${p.id}"></label>`;
+  const docs = p => h`${p.docs.length ? h`<ul class="lista">${p.docs.map(d => h`<li><div><span><b>${d.nome}</b><small>${d.tipo}, enviado em ${fdata(d.em)}${d.aberto ? `. Aberto pela organização em ${fdata(d.aberto)}` : ''}</small>${d.st === 'analise' ? g.Atestado.listaAchados(d, true) : ''}</span>${DB.real && h`<button class="texto" data-ac="abrir-doc" data-p="${p.id}" data-d="${d.id}">Abrir</button>`}${g.Atestado.selo(g.Atestado.situacao({ docs: [d] }), true)}<button class="icone" data-ac="tirar-doc" data-p="${p.id}" data-d="${d.id}" aria-label="Remover ${d.nome}">${ic('x')}</button></div></li>`)}</ul>` : h`<p class="nota">Nenhum documento enviado.</p>`}<label class="b claro anexar">${ic('clipe')}Anexar atestado<input type="file" accept=".pdf,image/*" data-doc="${p.id}"></label>`;
   const idade = n => { const a = new Date(n + 'T12:00'), b = new Date(); return b.getFullYear() - a.getFullYear() - (b < new Date(b.getFullYear(), a.getMonth(), a.getDate()) ? 1 : 0); };
   function telaPerfil() {
     const u = eu();
@@ -398,5 +399,5 @@
   const formExcluirConta = () => h`<h2>Excluir minha conta?</h2><ul class="itens"><li>Seu cadastro, seus dependentes e os atestados são apagados.</li><li>Inscrições em torneios sem sorteio são canceladas. Se a equipe tiver outros atletas, um deles vira o representante.</li><li>Nos torneios já sorteados, os jogos ficam e seu nome é trocado por "Atleta removido".</li></ul><p><b>Não dá para voltar atrás.</b></p><form data-form="excluir-conta">${DB.real ? campo('Digite sua senha para confirmar', cru('<input name="senha" type="password" autocomplete="current-password" required>')) : ''}<p class="erro" role="alert"></p><div class="acoes"><button class="b perigoso">Excluir minha conta</button><button type="button" class="b claro" data-ac="fechar">Voltar</button></div></form>`;
   const formDep = () => h`<h2>Adicionar dependente</h2><form data-form="dependente">${campo('Nome completo', cru('<input name="nome" required>'))}<div class="dois">${campo('Data de nascimento', cru(`<input name="nasc" type="date" max="${DB.dia(0)}" min="1920-01-01" required>`))}${campo('Parentesco', cru('<select name="parentesco"><option>Filho(a)</option><option>Cônjuge</option><option>Enteado(a)</option><option>Pai ou mãe</option><option>Outro</option></select>'))}</div><p class="erro" role="alert"></p><div class="acoes"><button class="b">Adicionar dependente</button><button type="button" class="b claro" data-ac="fechar">Cancelar</button></div></form>`;
 
-  g.T = { ARTE, voltar, area, logoOli, mosaico, esporte, telaEscolha, h, cru, $, ic, fdata, pl, mod, suspensos, eu, nEq, unid, campo, vazio, selo, jogo, DOC, idade, cartaoCamp, moldura, telaEntrar, telaCadastro, telaSenha, telaConfirme, telaEspera, telaCodigo, telaNovaSenha, dicaPais, telaInicio, meus, telaCamps, telaConvites, telaConvite, telaInscrever, telaEquipe, telaCamp, telaPerfil, formDep, formExcluirConta };
+  g.T = { ARTE, voltar, area, logoOli, mosaico, esporte, telaEscolha, h, cru, $, ic, fdata, pl, mod, suspensos, eu, nEq, unid, campo, vazio, selo, jogo, docs, idade, cartaoCamp, moldura, telaEntrar, telaCadastro, telaSenha, telaConfirme, telaEspera, telaCodigo, telaNovaSenha, dicaPais, telaInicio, meus, telaCamps, telaConvites, telaConvite, telaInscrever, telaEquipe, telaCamp, telaPerfil, formDep, formExcluirConta };
 })(window);
