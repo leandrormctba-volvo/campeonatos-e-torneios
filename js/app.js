@@ -27,7 +27,7 @@
     const some = () => h`<h1>Página não encontrada</h1>${T.vazio('Este endereço não existe ou foi removido.', h`<a class="b" href="#/">Voltar ao início</a>`)}`;
     const adm = f => u.admin ? f() : some();
     const rotas = {
-      '': () => T.area() === 'olimpiadas' ? g.Olimpiadas.tela() : u.admin ? A.painel() : T.telaInicio(), entrar: () => { history.replaceState(null, '', '#/'); return rotas[''](); }, cadastro: () => rotas.entrar(), senha: () => rotas.entrar(), confirme: () => rotas.entrar(), 'link-enviado': () => rotas.entrar(), 'nova-senha': () => DB.real ? T.telaNovaSenha() : some(),
+      '': () => T.area() === 'olimpiadas' ? g.Olimpiadas.tela() : u.admin ? A.painel() : T.telaInicio(), entrar: () => { history.replaceState(history.state, '', '#/'); return rotas[''](); }, cadastro: () => rotas.entrar(), senha: () => rotas.entrar(), confirme: () => rotas.entrar(), 'link-enviado': () => rotas.entrar(), 'nova-senha': () => DB.real ? T.telaNovaSenha() : some(),
       campeonatos: T.telaCamps, convites: T.telaConvites, convite: () => T.telaConvite(p[1]), perfil: T.telaPerfil,
       c: () => c ? T.telaCamp(c, p.slice(2)) : some(), inscrever: () => e && !e.sorteio ? T.telaInscrever(c, i) : some(),
       equipe: () => { const t = e && DB.equipe(e, p[3]); return t ? T.telaEquipe(c, i, t) : some(); },
@@ -42,10 +42,32 @@
     if (topo) { scrollTo(0, 0); $('#conteudo').focus({ preventScroll: true }); }
   }
   let anterior = '';
+  /* trilha das telas visitadas nesta aba, [endereço, área], para o botão Voltar */
+  let trilha = [], onde = 0;
+  try { trilha = JSON.parse(sessionStorage.getItem('ct-trilha')) || []; } catch (e) { /* começa vazia */ }
+  function anotar(area) { trilha[onde] = [location.hash, area]; history.replaceState({ onde }, ''); try { sessionStorage.setItem('ct-trilha', JSON.stringify(trilha)); } catch (e) { /* só perde o histórico */ } }
+  const partes = x => x.replace(/^#\/?/, '').split('/');
+  /* abas do mesmo torneio e modalidades do quadro contam como uma tela só */
+  function tela(x) { const p = partes(x), c = p[0] === 'c' && DB.camp(p[1]); return p[0] === 'c' ? `c/${p[1]}${c && c.porEtapas && /^\d+$/.test(p[2] || '') ? '/' + p[2] : ''}` : p[0] === 'quadro' ? `quadro${R.OLIMPIADAS.includes(p[1]) ? '/uma' : ''}` : p.join('/'); }
+  /* formulários já usados e coisas excluídas não servem de volta */
+  function serve(x) {
+    const p = partes(x), c = DB.camp(p[1]);
+    if (/^(inscrever|convite|nova-senha|escolher|entrar|cadastro|senha|confirme|link-enviado)$/.test(p[0])) return false;
+    return p[0] === 'c' ? !!c : p[0] === 'equipe' ? !!(c && c.etapas[+p[2]] && DB.equipe(c.etapas[+p[2]], p[3])) : true;
+  }
+  function voltar(pai, fixo) {
+    const aqui = tela(location.hash); let k = onde - 1;
+    while (k >= 0 && !(trilha[k] && tela(trilha[k][0]) !== aqui && serve(trilha[k][0]))) k--;
+    if (k >= 0 && (!fixo || tela(trilha[k][0]) === tela(pai))) history.go(k - onde); else ir(pai);
+  }
+  const novaTrilha = () => { trilha = []; anotar(''); };
   addEventListener('hashchange', () => {
     if (jan.open) jan.close();
+    const st = history.state;
+    if (st && typeof st.onde === 'number') { onde = st.onde; const v = trilha[onde]; if (v && v[0] === location.hash && v[1] && DB.eu()) T.area(v[1]); }
+    else { onde++; trilha.length = onde; }
     const base = x => x.split('/').slice(0, 3).join('/'), mesma = base(anterior) === base(location.hash) && /^#\/c\//.test(location.hash); anterior = location.hash;
-    desenhar(!mesma);
+    desenhar(!mesma); anotar(T.area());
   });
   const ir = u => { if (location.hash === u) desenhar(true); else location.hash = u; };
 
@@ -62,11 +84,12 @@
   const soAdmin = new Set(['baixar', 'simular', 'sim-sair', 'sim-jogar', 'sim-refazer', 'excluir-etapa', 'nova-etapa', 'inscricoes', 'grupos', 'desfazer', 'excluir', 'saiu', 'voltou', 'encerrar', 'quadro-sim', 'quadro-sair', 'doc', 'jogo', 'cadastro', 'pessoa', 'excluir-pessoa', 'aberturas', 'trocar-celular']);
   const AC = {
     demo: d => { DB.entrarComo(d.id); depoisDeEntrar(); },
-    sair: async () => { g.Simulacao.sair(); const v = subir(); await DB.sair(); localStorage.removeItem('ct-area'); ir('#/'); v.then(recolher); },
+    sair: async () => { g.Simulacao.sair(); const v = subir(); await DB.sair(); localStorage.removeItem('ct-area'); ir('#/'); novaTrilha(); v.then(recolher); },
+    voltar: (d, b) => voltar(b.getAttribute('href'), d.fixo),
     'quadro-sim': () => { g.Olimpiadas.simular(); desenhar(); scrollTo(0, 0); aviso('Resultados inventados para a simulação.'); },
     'quadro-sair': () => { g.Olimpiadas.sairSimulacao(); ir('#/quadro'); desenhar(true); },
     area: d => { T.area(d.v); ir(DB.conta() ? '#/' : '#/entrar'); },
-    modo: () => { g.Simulacao.sair(); DB.trocarModo(); ir('#/'); aviso(DB.eu().admin ? 'Você está como administrador.' : 'Você está como associado.'); },
+    modo: () => { g.Simulacao.sair(); DB.trocarModo(); novaTrilha(); ir('#/'); aviso(DB.eu().admin ? 'Você está como administrador.' : 'Você está como associado.'); },
     'preparar-codigo': async () => { await DB.prepararCodigo(); desenhar(true); },
     'trocar-celular': () => perguntar('Trocar de celular?', 'O código do celular atual deixa de valer, e você configura o novo em seguida. Faça isso com o celular novo na mão.', 'Trocar de celular', async () => { try { await DB.trocarCelular(); } finally { fechar(); } ir('#/'); }),
     'excluir-conta': () => abrir(T.formExcluirConta()),
@@ -134,12 +157,13 @@
     const b = ev.target.closest('[data-ac]'); if (!b) return;
     const k = b.dataset.ac, u = DB.eu();
     if ((soAdmin.has(k) || k.startsWith('jg-')) && !(u && u.admin)) return;
-    ocupar(() => AC[k](b.dataset)).catch(e => { if (!(e instanceof DB.Erro)) console.error(e); aviso(e instanceof DB.Erro ? e.message : 'Algo deu errado. Recarregue a página e tente de novo.'); });
+    if (k === 'voltar') { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); }
+    ocupar(() => AC[k](b.dataset, b)).catch(e => { if (!(e instanceof DB.Erro)) console.error(e); aviso(e instanceof DB.Erro ? e.message : 'Algo deu errado. Recarregue a página e tente de novo.'); });
   });
 
   /* ---------- formulários ---------- */
   /* depois do login a pessoa escolhe a área; quem veio por um convite vai direto para ele */
-  function depoisDeEntrar() { if (!localStorage.getItem('ct-convite')) localStorage.removeItem('ct-area'); ir('#/'); }
+  function depoisDeEntrar() { if (!localStorage.getItem('ct-convite')) localStorage.removeItem('ct-area'); novaTrilha(); ir('#/'); }
   const nomeOk = n => { if (n.trim().split(/\s+/).length < 2) throw new DB.Erro('Escreva o nome completo, com sobrenome.'); };
   const senhaOk = d => {
     const s = d.senha;
@@ -256,7 +280,7 @@
     cortina.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: `inset(${q.top}px ${innerWidth - q.right}px ${Math.max(0, innerHeight - q.bottom)}px ${q.left}px)` }], { duration: 600, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' }).finished.then(() => cortina.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished).then(fim, () => {});
   }
   const doEmail = /(access_token|error)=/.test(location.hash), cena = cortina.hidden ? Promise.resolve() : subir();
-  const carregou = DB.iniciar().then(m => { anterior = location.hash; desenhar(true); if (m) aviso(m); if (!DB.conta() && cortina.hidden && !doEmail) subir().then(recolher); /* a sessão guardada tinha vencido */ })
+  const carregou = DB.iniciar().then(m => { anterior = location.hash; const st = history.state; if (st && typeof st.onde === 'number' && trilha[st.onde]) onde = st.onde; else trilha = []; desenhar(true); anotar(T.area()); if (m) aviso(m); if (!DB.conta() && cortina.hidden && !doEmail) subir().then(recolher); /* a sessão guardada tinha vencido */ })
     .catch(e => { console.error(e); $('#app').innerHTML = h`<main class="parado"><p>${e instanceof DB.Erro ? e.message : 'Não deu para abrir o aplicativo.'}</p><button class="b" onclick="location.reload()">Tentar de novo</button></main>`; });
   Promise.all([cena, Promise.race([carregou, new Promise(r => setTimeout(r, 8000))])]).then(recolher);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

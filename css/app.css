@@ -199,6 +199,8 @@ details[open]>*+*{margin-top:.5rem}
 .chamada{display:flex;flex-direction:column;gap:.8rem}
 
 button.volta{background:none;border:0;padding:0}
+.volta.escura{color:var(--petroleo);align-self:flex-start}#conteudo>.volta.escura{margin-bottom:-1rem}
+.portas header .volta{margin:0 0 0 auto;text-decoration:underline;text-underline-offset:3px;font-weight:650;font-size:1rem}.portas header .volta+.texto{margin-left:0}
 .sim{display:flex;flex-direction:column;gap:.75rem;background:#fff;border:2px dashed var(--petroleo);border-radius:10px;padding:.9rem 1rem}
 .s-sim{background:#fff;color:var(--tinta)}
 
@@ -376,9 +378,10 @@ dialog::backdrop{background:#04262dbf}
   .quadro{overflow:clip}.quadro .rola{position:sticky;top:.75rem}
 }
 @media (min-width:960px){
-  #app.dentro{display:grid;grid-template-columns:216px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh;background:linear-gradient(90deg,var(--petroleo) 216px,transparent 216px)}
+  #app.dentro{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh;background:linear-gradient(90deg,var(--petroleo) 240px,transparent 240px)}
   .topo{position:static;grid-column:1;flex-direction:column;align-items:flex-start;gap:.8rem;padding:1.5rem 1.25rem 1rem}
-  .marca-site{font-size:1rem}
+  .marca-site{font-size:1.05rem}
+  .modo{align-self:stretch}.modo button{flex:1 1 auto;padding:.3rem .4rem;text-align:center}
   .nav{position:sticky;top:0;align-self:start;grid-column:1;flex-direction:column;background:var(--petroleo);border:0;padding:.5rem 0}
   .nav a{flex:none;flex-direction:row;gap:.75rem;color:#fff;font-size:1rem;padding:.75rem 1.25rem;border:0;margin:0}
   .nav a:hover{background:#ffffff1a}

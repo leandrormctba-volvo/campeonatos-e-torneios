@@ -73,6 +73,8 @@
   const selo = s => h`<span class="selo s-${s}">${SIT[s]}</span>`;
   const vazio = (t, b) => h`<div class="vazio"><p>${t}</p>${b}</div>`;
   const campo = (rot, html, dica) => h`<label class="campo"><span>${rot}</span>${html}${dica && h`<small>${dica}</small>`}</label>`;
+  /* volta para a tela de onde a pessoa veio; sem histórico, vai para o endereço de cima (pai) */
+  const voltar = (pai, cl, fixo) => h`<a class="volta ${cl || ''}" href="${pai}" data-ac="voltar" ${cru(fixo ? 'data-fixo="1"' : '')}>${ic('volta')}${fixo || 'Voltar'}</a>`; // fixo: sempre para o pai, com este nome
   const aqui = b => cru(b ? 'aria-current="page"' : '');
 
   /* ---------- moldura ---------- */
@@ -103,7 +105,7 @@
   /* marca das Olimpíadas Empresariais: fica sempre em fundo branco, sem nada atrás nem por cima */
   const logoOli = () => h`<span class="logo-oli">${cru('<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#e8472c" d="M0 22.500V11A11 11 0 0 1 11 0h11.500v11.500a11 11 0 0 1-11 11z"/><path fill="#ffb81c" d="M48 22.500V11A11 11 0 0 0 37 0H25.500v11.500a11 11 0 0 0 11 11z"/><path fill="#1592c4" d="M0 25.500V37a11 11 0 0 0 11 11h11.500V36.500a11 11 0 0 0-11-11z"/><path fill="#0c5868" d="M48 25.500V37a11 11 0 0 1-11 11H25.500V36.500a11 11 0 0 1 11-11z"/></svg>')}<b>Olimpíadas<br>Empresariais</b></span>`;
   /* aparece depois do login */
-  const telaEscolha = () => h`<main class="portas" id="conteudo" tabindex="-1"><header>${simbolo()}<h1>${DB.conta().nome.split(' ')[0]}, para onde você quer ir?</h1><button class="texto" data-ac="sair">Sair</button></header>${Object.entries(AREAS).map(([k, a]) => h`<button class="porta p-${k}" data-ac="area" data-v="${k}">${k === 'olimpiadas' ? h`${mosaico()}${logoOli()}` : h`${quadra(a.arte)}<strong>${a.naPorta}</strong>`}<span class="diz">${a.porta}</span><em>Entrar</em></button>`)}</main>`;
+  const telaEscolha = () => h`<main class="portas" id="conteudo" tabindex="-1"><header>${simbolo()}<h1>${DB.conta().nome.split(' ')[0]}, para onde você quer ir?</h1>${area() ? h`<a class="volta escura" href="#/" data-ac="voltar">Voltar</a>` : ''}<button class="texto" data-ac="sair">Sair</button></header>${Object.entries(AREAS).map(([k, a]) => h`<button class="porta p-${k}" data-ac="area" data-v="${k}">${k === 'olimpiadas' ? h`${mosaico()}${logoOli()}` : h`${quadra(a.arte)}<strong>${a.naPorta}</strong>`}<span class="diz">${a.porta}</span><em>Entrar</em></button>`)}</main>`;
   /* entrada: serve para as duas áreas; só muda quando a pessoa chega por um convite das Olimpíadas */
   function abertura(dentro) {
     const oli = area() === 'olimpiadas';
@@ -140,7 +142,7 @@
     return abertura(h`<h2>Ligue ao seu celular</h2><ol class="passos"><li>No aplicativo autenticador, toque em adicionar conta (<b>+</b>). Se ele perguntar o tipo, escolha <b>Outra</b>.</li><li>Aponte a câmera para este desenho.<img class="qr" src="${f.qr}" width="200" height="200" alt="Código QR para o aplicativo autenticador"><details><summary>Estou no próprio celular</summary><p><a href="${f.uri}">Abrir no autenticador</a>. Se não abrir, copie esta chave e cole no aplicativo:</p><p class="link">${f.segredo}</p><button class="b claro" data-ac="copiar" data-v="${f.segredo}" data-msg="Chave copiada.">Copiar chave</button></details></li><li>Digite o código que apareceu.</li></ol>${form}<p class="nota">Não mostre este desenho nem a chave a ninguém.</p>${sair}`);
   }
   const camposSenha = () => h`${campo('Senha nova', cru('<input name="senha" type="password" autocomplete="new-password" required>'), 'Pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo.')}${campo('Repita a senha', cru('<input name="senha2" type="password" autocomplete="new-password" required>'))}`;
-  const telaNovaSenha = () => h`<h1>Criar senha nova</h1><form class="estreito" data-form="nova-senha">${camposSenha()}<p class="erro" role="alert"></p><button class="b">Salvar senha</button></form>`;
+  const telaNovaSenha = () => h`${voltar('#/perfil', 'escura')}<h1>Criar senha nova</h1><form class="estreito" data-form="nova-senha">${camposSenha()}<p class="erro" role="alert"></p><button class="b">Salvar senha</button></form>`;
 
   /* ---------- cartões ---------- */
   function cartaoCamp(c) {
@@ -269,8 +271,9 @@
 
   /* ---------- campeonato ---------- */
   function faixa(c, e) {
-    const i = c.etapas.indexOf(e), etapa = c.porEtapas && e;
-    return h`<div class="faixa" style="--piso:${mod(c).piso}">${arte(c)}${c.sim ? h`<button class="volta" data-ac="sim-sair">${ic('volta')}Sair da simulação</button>` : h`<a class="volta" href="${etapa ? `#/c/${c.id}/etapas` : DB.eventoDe(c) === 'olimpiadas' ? `#/modalidade/${mod(c).base || c.modalidade}` : '#/campeonatos'}">${ic('volta')}${etapa ? 'Etapas' : DB.eventoDe(c) === 'olimpiadas' ? R.MODALIDADES[mod(c).base || c.modalidade].nome : 'Torneios'}</a>`}<span class="camp-mod">${mod(c).nome}, ${c.categoria.toLowerCase()}</span><h1>${c.nome}</h1><p>${etapa ? `Etapa ${e.n}, ` : ''}${e ? `${fdata(e.data)}, ` : `${pl(c.etapas.length, 'etapa', 'etapas')}, `}${c.local}</p>${c.sim ? h`<span class="selo s-sim">Simulação</span>` : e && selo(DB.situacao(c, i))}</div>`;
+    const i = c.etapas.indexOf(e), etapa = c.porEtapas && e, rota = location.hash.split('/')[1];
+    const pai = rota === 'convite' ? '#/convites' : rota === 'equipe' || rota === 'inscrever' ? `#/c/${c.id}/${i}/inscritos` : etapa ? `#/c/${c.id}/etapas` : DB.eventoDe(c) === 'olimpiadas' ? `#/modalidade/${mod(c).base || c.modalidade}` : '#/campeonatos';
+    return h`<div class="faixa" style="--piso:${mod(c).piso}">${arte(c)}${c.sim && rota === 'c' ? h`<button class="volta" data-ac="sim-sair">${ic('volta')}Sair da simulação</button>` : voltar(pai)}<span class="camp-mod">${mod(c).nome}, ${c.categoria.toLowerCase()}</span><h1>${c.nome}</h1><p>${etapa ? `Etapa ${e.n}, ` : ''}${e ? `${fdata(e.data)}, ` : `${pl(c.etapas.length, 'etapa', 'etapas')}, `}${c.local}</p>${c.sim ? h`<span class="selo s-sim">Simulação</span>` : e && selo(DB.situacao(c, i))}</div>`;
   }
   const abas = (c, pre, l, at) => h`<nav class="abas" aria-label="Seções do torneio">${l.map(([k, t]) => h`<a href="#/c/${c.id}/${pre}${k}" ${aqui(k === at)}>${t}</a>`)}</nav>`;
   function campeao(c, e, m) {
@@ -395,5 +398,5 @@
   const formExcluirConta = () => h`<h2>Excluir minha conta?</h2><ul class="itens"><li>Seu cadastro, seus dependentes e os atestados são apagados.</li><li>Inscrições em torneios sem sorteio são canceladas. Se a equipe tiver outros atletas, um deles vira o representante.</li><li>Nos torneios já sorteados, os jogos ficam e seu nome é trocado por "Atleta removido".</li></ul><p><b>Não dá para voltar atrás.</b></p><form data-form="excluir-conta">${DB.real ? campo('Digite sua senha para confirmar', cru('<input name="senha" type="password" autocomplete="current-password" required>')) : ''}<p class="erro" role="alert"></p><div class="acoes"><button class="b perigoso">Excluir minha conta</button><button type="button" class="b claro" data-ac="fechar">Voltar</button></div></form>`;
   const formDep = () => h`<h2>Adicionar dependente</h2><form data-form="dependente">${campo('Nome completo', cru('<input name="nome" required>'))}<div class="dois">${campo('Data de nascimento', cru(`<input name="nasc" type="date" max="${DB.dia(0)}" min="1920-01-01" required>`))}${campo('Parentesco', cru('<select name="parentesco"><option>Filho(a)</option><option>Cônjuge</option><option>Enteado(a)</option><option>Pai ou mãe</option><option>Outro</option></select>'))}</div><p class="erro" role="alert"></p><div class="acoes"><button class="b">Adicionar dependente</button><button type="button" class="b claro" data-ac="fechar">Cancelar</button></div></form>`;
 
-  g.T = { ARTE, area, logoOli, mosaico, esporte, telaEscolha, h, cru, $, ic, fdata, pl, mod, suspensos, eu, nEq, unid, campo, vazio, selo, jogo, DOC, idade, cartaoCamp, moldura, telaEntrar, telaCadastro, telaSenha, telaConfirme, telaEspera, telaCodigo, telaNovaSenha, dicaPais, telaInicio, meus, telaCamps, telaConvites, telaConvite, telaInscrever, telaEquipe, telaCamp, telaPerfil, formDep, formExcluirConta };
+  g.T = { ARTE, voltar, area, logoOli, mosaico, esporte, telaEscolha, h, cru, $, ic, fdata, pl, mod, suspensos, eu, nEq, unid, campo, vazio, selo, jogo, DOC, idade, cartaoCamp, moldura, telaEntrar, telaCadastro, telaSenha, telaConfirme, telaEspera, telaCodigo, telaNovaSenha, dicaPais, telaInicio, meus, telaCamps, telaConvites, telaConvite, telaInscrever, telaEquipe, telaCamp, telaPerfil, formDep, formExcluirConta };
 })(window);

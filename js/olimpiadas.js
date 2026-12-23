@@ -20,7 +20,7 @@
 
   function telaModalidade(k) {
     const m = R.MODALIDADES[k], l = doEvento(k), adm = T.eu().admin;
-    return h`<div class="faixa" style="--piso:${m.piso}">${desenho('arte', m)}<a class="volta" href="#/">${T.ic('volta')}Modalidades</a><span class="camp-mod">Olimpíadas Empresariais</span><h1>${m.nome}</h1></div>
+    return h`<div class="faixa" style="--piso:${m.piso}">${desenho('arte', m)}${T.voltar('#/')}<span class="camp-mod">Olimpíadas Empresariais</span><h1>${m.nome}</h1></div>
       ${l.length ? h`<section><h2>Torneios</h2><div class="camps">${l.map(T.cartaoCamp)}</div></section>` : adm ? '' : vazio('O torneio desta modalidade ainda não começou. Quando as inscrições abrirem, aparece aqui.')}
       ${!adm ? '' : l.length ? h`<details class="bloco"><summary>Iniciar outro torneio de ${m.nome}</summary>${formulario(k, m)}</details>` : h`<section class="bloco"><h2>Iniciar torneio</h2><p>As inscrições abrem na hora. O formato (grupos, chave ou ordem de chegada) você escolhe depois, quando encerrar as inscrições.</p>${formulario(k, m)}</section>`}`;
   }
@@ -64,7 +64,7 @@
     const q = contas(k, ano, sim), mods = R.OLIMPIADAS.filter(x => q.provas.some(p => p.b === x)), nome = x => R.MODALIDADES[x].nome;
     const filtro = h`<div class="dois">${campo('Modalidade', h`<select id="q-mod" data-quadro><option value="geral">Geral, todas as modalidades</option>${R.OLIMPIADAS.map(x => h`<option value="${x}" ${cru(x === k ? 'selected' : '')}>${nome(x)}</option>`)}</select>`)}${A.length > 1 ? campo('Ano', h`<select id="q-ano" data-quadro>${A.map(x => h`<option ${cru(x === ano ? 'selected' : '')}>${x}</option>`)}</select>`) : ''}</div>`;
     const faixa = sim ? h`<div class="sim"><p><b>Isto é uma simulação.</b> Países, medalhas e pontos são inventados. Nada é salvo e os associados não veem.</p><div class="acoes"><button class="b mini" data-ac="quadro-sim">Sortear outros resultados</button><button class="b claro mini" data-ac="quadro-sair">Sair da simulação</button></div></div>` : '';
-    return h`<h1>Quadro das Olimpíadas</h1>${faixa}${filtro}
+    return h`${k ? T.voltar(`#/quadro/geral${ano ? '/' + ano : ''}`, 'escura', 'Quadro geral') : ''}<h1>${k ? `Quadro de ${nome(k)}` : 'Quadro das Olimpíadas'}</h1>${faixa}${filtro}
       ${!q.provas.length ? vazio(k ? `Nenhum torneio de ${nome(k)} terminou ainda.` : 'O quadro começa quando o primeiro torneio das Olimpíadas terminar.') : h`<p class="nota">${k ? nome(k) : T.pl(q.provas.length, 'torneio terminado', 'torneios terminados')}. Todas as inscrições de um país somam para ele.</p>
       <div class="grupos">${tabMedalhas(q.medalhas)}${tabPontos(q.pontos)}</div>
       ${k ? q.provas.map(p => h`<section><h2>${sim ? p.c.nome : h`<a href="#/c/${p.c.id}/0/colocacao">${p.c.nome}</a>`}</h2><p class="nota">${p.c.categoria}</p><ol class="coloc">${p.l.map(x => h`<li class="l${x.l}"><b class="num">${x.l}º</b><span>${x.nome}</span><em>${T.pl(x.p, 'ponto', 'pontos')}</em></li>`)}</ol></section>`)
